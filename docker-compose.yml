@@ -1,0 +1,57 @@
+﻿services:
+  cellar:
+    image: postgres:16
+    container_name: cellar
+    environment:
+      POSTGRES_DB: dragontap
+      POSTGRES_USER: dragontap
+      POSTGRES_PASSWORD: dragontap
+    volumes:
+      - cellar-data:/var/lib/postgresql/data
+      - ./cellar/init.sql:/docker-entrypoint-initdb.d/init.sql:ro
+    networks:
+      - dragontap-net
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U dragontap -d dragontap"]
+      interval: 5s
+      timeout: 5s
+      retries: 10
+
+  innkeeper:
+    build:
+      context: ./innkeeper
+      dockerfile: Dockerfile
+    image: dragontap/innkeeper:1.0
+    container_name: innkeeper
+    environment:
+      NODE_ENV: production
+      PORT: 4181
+      DATABASE_URL: postgres://dragontap:dragontap@cellar:5432/dragontap
+    ports:
+      - "4181:4181"
+    depends_on:
+      cellar:
+        condition: service_healthy
+    networks:
+      - dragontap-net
+
+  board:
+    build:
+      context: ./board
+      dockerfile: Dockerfile
+    image: dragontap/board:1.0
+    container_name: board
+    ports:
+      - "4182:4182"
+    depends_on:
+      - innkeeper
+    networks:
+      - dragontap-net
+
+volumes:
+  cellar-data:
+    name: cellar-data
+
+networks:
+  dragontap-net:
+    name: dragontap-net
